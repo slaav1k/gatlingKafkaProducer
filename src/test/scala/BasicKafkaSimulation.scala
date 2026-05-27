@@ -10,8 +10,6 @@ import scala.concurrent.duration._
 
 class BasicKafkaSimulation extends Simulation {
 
-  // === 1. Настройка Kafka Протокола ===
-  // Задаем топик по умолчанию через .topic(), а затем крепим свойства
   val kafkaProtocol: KafkaProtocol = kafka
     .topic("test-topic")
     .properties(Map(
@@ -20,11 +18,9 @@ class BasicKafkaSimulation extends Simulation {
       ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG -> "org.apache.kafka.common.serialization.StringSerializer"
     ))
 
-  // === 2. Фидеры данных ===
   val uuidFeeder = Iterator.continually(Map("randomUuid" -> java.util.UUID.randomUUID().toString))
   val hFeeder = Iterator.continually(Map("corrIdBytes" -> java.util.UUID.randomUUID().toString.getBytes))
 
-  // === 3. Формирование динамических заголовков ===
   val headersExpression: Expression[Headers] = (session: Session) => {
     session("corrIdBytes").validate[Array[Byte]].map { bytes =>
       new RecordHeaders()
@@ -34,7 +30,6 @@ class BasicKafkaSimulation extends Simulation {
     }
   }
 
-  // === 4. Сценарий нагрузки ===
   val scn = scenario("Kafka Load Test with Headers")
     .feed(uuidFeeder)
     .feed(hFeeder)
@@ -44,7 +39,6 @@ class BasicKafkaSimulation extends Simulation {
         .send[String, String]("#{randomUuid}", """{"message": "Hello from Gatling with headers!"}""", headersExpression)
     )
 
-  // === 5. Профиль нагрузки ===
   setUp(
     scn.inject(rampUsers(5).during(10.seconds))
   ).protocols(kafkaProtocol)
